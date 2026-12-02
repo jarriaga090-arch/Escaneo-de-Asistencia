@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Control de Asistencia QR | Programa IA Turismo NL</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -10,25 +10,29 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     h1, .font-display { font-family: 'Montserrat', sans-serif; }
+    #reader {
+      position: relative;
+      width: 100%;
+    }
     #reader video {
       width: 100% !important;
       height: auto !important;
       border-radius: 0.75rem;
-      object-fit: cover;
+      display: block;
     }
   </style>
 </head>
 <body class="bg-slate-950 text-white min-h-screen flex flex-col items-center p-4">
 
   <div class="max-w-md w-full space-y-4 mt-2 pb-10">
-    <!-- Encabezado Institucional -->
+    <!-- Encabezado -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-center shadow-lg">
       <span class="text-[11px] font-bold uppercase tracking-widest text-amber-400">CANACO Monterrey · SECTURNL</span>
       <h1 class="text-lg sm:text-xl font-black mt-0.5 text-white">Control de Asistencia QR</h1>
       <p class="text-xs text-slate-400">Programa IA para el Desarrollo Comercial del Turismo</p>
     </div>
 
-    <!-- Selector de Sesión y Cámara -->
+    <!-- Selector de Sesión y Botón Principal -->
     <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
       <div>
         <label for="sesion-select" class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
@@ -46,44 +50,33 @@
         </select>
       </div>
 
-      <div>
-        <label for="camera-select" class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-          2. Cámara de escaneo:
-        </label>
-        <div class="flex gap-2">
-          <select id="camera-select" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs font-semibold text-white focus:border-orange-500 focus:outline-none">
-            <option value="">Buscando cámaras...</option>
-          </select>
-          <button type="button" id="toggle-camera-btn" onclick="toggleScanner()"
-            class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-extrabold uppercase tracking-wide transition shrink-0">
-            Iniciar
-          </button>
-        </div>
-      </div>
+      <button type="button" id="toggle-camera-btn" onclick="toggleScanner()"
+        class="w-full py-3.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 active:scale-[0.99] text-sm font-extrabold uppercase tracking-wide shadow-lg transition flex items-center justify-center gap-2">
+        <span id="btn-text">📷 ACTIVAR CÁMARA TRASERA</span>
+      </button>
     </div>
 
-    <!-- Visor de Cámara con Guía Visual -->
-    <div class="relative bg-slate-900 p-3 rounded-2xl border border-slate-800 shadow-xl">
+    <!-- Visor de Cámara -->
+    <div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 shadow-xl">
       <div id="reader" class="w-full min-h-[260px] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center">
-        <span id="camera-placeholder" class="text-xs text-slate-500 px-6 text-center">
-          Presiona <strong>"Iniciar"</strong> para activar la cámara trasera y apunta al código QR del pase.
+        <span id="camera-placeholder" class="text-xs text-slate-400 px-6 text-center leading-relaxed">
+          Toca <strong>"Activar Cámara Trasera"</strong> y acepta el permiso de cámara de tu navegador.
         </span>
       </div>
 
-      <!-- Controles extra sobre cámara (Linterna) -->
-      <div id="camera-controls" class="hidden mt-3 flex items-center justify-between gap-2">
+      <!-- Mensaje de error detallado si Safari bloquea algo -->
+      <div id="camera-error" class="hidden mt-3 p-3 rounded-xl bg-red-950/80 border border-red-500/50 text-xs text-red-200"></div>
+
+      <div id="camera-status" class="hidden mt-3 flex items-center justify-between">
         <span class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          Escáner HD activo (apunta a 15-25 cm)
+          Cámara lista · Apunta al QR del pase
         </span>
-        <button type="button" id="torch-btn" onclick="toggleTorch()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-300 border border-slate-700">
-          🔦 Linterna
-        </button>
       </div>
     </div>
 
     <!-- Resultado del Escaneo -->
-    <div id="scan-result" class="hidden p-4 rounded-2xl border text-center space-y-1 shadow-lg transition-all">
+    <div id="scan-result" class="hidden p-4 rounded-2xl border text-center space-y-1 shadow-lg">
       <div id="result-badge" class="text-xs font-extrabold uppercase tracking-wider"></div>
       <div id="result-name" class="text-lg font-extrabold"></div>
       <div id="result-detail" class="text-xs opacity-90"></div>
@@ -92,10 +85,10 @@
     <!-- Respaldo: Registro Manual por Folio -->
     <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
       <label for="manual-folio" class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-        Registro rápido manual (si el pase está impreso o dañado):
+        Registro rápido manual por folio:
       </label>
       <form onsubmit="handleManualCheckin(event)" class="flex gap-2">
-        <input type="text" id="manual-folio" placeholder="Ej. NL-IA-2026-0001 o 0001"
+        <input type="text" id="manual-folio" placeholder="Ej. 0001 o NL-IA-2026-0001"
           class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white uppercase focus:border-orange-500 focus:outline-none" />
         <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white transition">
           Marcar
@@ -109,9 +102,7 @@
     let html5QrCode = null;
     let isScanning = false;
     let isProcessing = false;
-    let torchOn = false;
 
-    // Sonido de confirmación al detectar QR
     function playBeep(success = true) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -127,27 +118,6 @@
       } catch (e) {}
     }
 
-    // Detectar cámaras disponibles y seleccionar automáticamente la trasera
-    async function loadCameras() {
-      const select = document.getElementById('camera-select');
-      try {
-        const devices = await Html5Qrcode.getCameras();
-        if (!devices || devices.length === 0) {
-          select.innerHTML = '<option value="">No se detectaron cámaras</option>';
-          return;
-        }
-        select.innerHTML = devices.map((cam, idx) =>
-          `<option value="${cam.id}">${cam.label || 'Cámara ' + (idx + 1)}</option>`
-        ).join('');
-
-        // Priorizar cámara trasera ("back", "rear", "environment")
-        const backCam = devices.find(d => /back|rear|trasera|environment/i.test(d.label));
-        if (backCam) select.value = backCam.id;
-      } catch (err) {
-        select.innerHTML = '<option value="environment">Cámara Trasera (Predeterminada)</option>';
-      }
-    }
-
     async function toggleScanner() {
       if (isScanning) {
         await stopScanner();
@@ -157,80 +127,139 @@
     }
 
     async function startScanner() {
-      const cameraId = document.getElementById('camera-select').value || { facingMode: 'environment' };
       const btn = document.getElementById('toggle-camera-btn');
+      const btnText = document.getElementById('btn-text');
       const placeholder = document.getElementById('camera-placeholder');
-      const controls = document.getElementById('camera-controls');
+      const errorBox = document.getElementById('camera-error');
+      const statusBox = document.getElementById('camera-status');
 
-      if (!html5QrCode) {
-        html5QrCode = new Html5Qrcode('reader', {
-          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true } // Aceleración nativa del navegador
-        });
-      }
-
-      if (placeholder) placeholder.classList.add('hidden');
-
-      const config = {
-        fps: 20, // Mayor fluidez para capturar enfoque rápido
-        qrbox: (viewfinderWidth, viewfinderHeight) => {
-          // Recuadro amplio (80% del visor) para que no recorte códigos QR densos
-          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-          const size = Math.floor(minEdge * 0.8);
-          return { width: size, height: size };
-        },
-        aspectRatio: 1.0,
-        videoConstraints: {
-          facingMode: 'environment',
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          focusMode: 'continuous'
-        }
-      };
+      errorBox.classList.add('hidden');
+      btnText.textContent = 'INICIANDO CÁMARA...';
 
       try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode('reader');
+        }
+
+        if (placeholder) placeholder.classList.add('hidden');
+
+        // Configuración limpia y 100% compatible con iOS Safari y Android Chrome
+        const config = {
+          fps: 15,
+          qrbox: function(viewfinderWidth, viewfinderHeight) {
+            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.max(180, Math.floor(minEdge * 0.78));
+            return { width: size, height: size };
+          }
+        };
+
         await html5QrCode.start(
-          typeof cameraId === 'string' && cameraId !== 'environment' ? { deviceId: { exact: cameraId } } : { facingMode: 'environment' },
+          { facingMode: 'environment' },
           config,
           (decodedText) => processCheckin(decodedText),
-          () => {} // Ignorar frames sin QR
+          () => {}
         );
 
+        // Asegurar atributo playsinline en el video generado para iOS
+        const videoEl = document.querySelector('#reader video');
+        if (videoEl) {
+          videoEl.setAttribute('playsinline', 'true');
+          videoEl.setAttribute('muted', 'true');
+        }
+
         isScanning = true;
-        btn.textContent = 'Detener';
+        btnText.textContent = '⏹ DETENER CÁMARA';
         btn.classList.replace('bg-orange-600', 'bg-red-600');
         btn.classList.replace('hover:bg-orange-500', 'hover:bg-red-500');
-        controls.classList.remove('hidden');
+        statusBox.classList.remove('hidden');
 
-        // Verificar si el dispositivo soporta linterna
-        const capabilities = html5QrCode.getRunningTrackCameraCapabilities();
-        if (capabilities && capabilities.torchFeature && capabilities.torchFeature().isSupported()) {
-          document.getElementById('torch-btn').classList.remove('hidden');
-        }
       } catch (err) {
-        alert('No se pudo iniciar la cámara: ' + err + '\n\nAsegúrate de abrir la página en HTTPS o localhost y conceder permisos de cámara.');
+        if (placeholder) placeholder.classList.remove('hidden');
+        btnText.textContent = '📷 ACTIVAR CÁMARA TRASERA';
+        errorBox.innerHTML = `<strong>No se pudo abrir la cámara:</strong> ${err}<br><br>Si estás en iPhone, verifica en <em>Configuración &gt; Safari &gt; Cámara</em> que esté en "Preguntar" o "Permitir".`;
+        errorBox.classList.remove('hidden');
       }
     }
 
     async function stopScanner() {
       if (html5QrCode && isScanning) {
-        await html5QrCode.stop();
+        try {
+          await html5QrCode.stop();
+        } catch (e) {}
         isScanning = false;
-        torchOn = false;
         const btn = document.getElementById('toggle-camera-btn');
-        btn.textContent = 'Iniciar';
+        document.getElementById('btn-text').textContent = '📷 ACTIVAR CÁMARA TRASERA';
         btn.classList.replace('bg-red-600', 'bg-orange-600');
         btn.classList.replace('hover:bg-red-500', 'hover:bg-orange-500');
-        document.getElementById('camera-controls').classList.add('hidden');
-        document.getElementById('torch-btn').classList.add('hidden');
+        document.getElementById('camera-status').classList.add('hidden');
       }
     }
 
-    async function toggleTorch() {
-      if (!html5QrCode || !isScanning) return;
-      torchOn = !torchOn;
-      await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
-      document.getElementById('torch-btn').textContent = torchOn ? '🔦 Apagar' : '🔦 Linterna';
+    function extractFolio(rawText) {
+      const clean = rawText.trim().toUpperCase();
+      const match = clean.match(/FOLIO:(NL-IA-2026-\d+)/);
+      if (match) return match[1];
+      if (/^\d{1,4}$/.test(clean)) {
+        return 'NL-IA-2026-' + clean.padStart(4, '0');
+      }
+      return clean;
     }
 
-    function extractFolio(rawText) {
+    function handleManualCheckin(e) {
+      e.preventDefault();
+      const input = document.getElementById('manual-folio');
+      if (!input.value.trim()) return;
+      processCheckin(input.value);
+      input.value = '';
+    }
+
+    async function processCheckin(rawText) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      const folio = extractFolio(rawText);
+      const sesion = document.getElementById('sesion-select').value;
+      const resultBox = document.getElementById('scan-result');
+      const badge = document.getElementById('result-badge');
+      const nameEl = document.getElementById('result-name');
+      const detailEl = document.getElementById('result-detail');
+
+      resultBox.className = 'p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-200 text-center space-y-1';
+      resultBox.classList.remove('hidden');
+      badge.textContent = 'VERIFICANDO FOLIO...';
+      nameEl.textContent = folio;
+      detailEl.textContent = 'Registrando asistencia en Google Sheets...';
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'checkin', folio: folio, sesion: sesion })
+        });
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          playBeep(true);
+          resultBox.className = 'p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-950/90 text-emerald-100 text-center space-y-1';
+          badge.textContent = '✓ ASISTENCIA REGISTRADA';
+          nameEl.textContent = data.nombre;
+          detailEl.textContent = `${data.empresa} · ${data.folio} (${data.hora})`;
+        } else {
+          playBeep(false);
+          resultBox.className = 'p-4 rounded-2xl border-2 border-red-500 bg-red-950/90 text-red-100 text-center space-y-1';
+          badge.textContent = '✕ FOLIO NO ENCONTRADO';
+          nameEl.textContent = folio;
+          detailEl.textContent = data.message || 'Verifica que el participante esté registrado.';
+        }
+      } catch (err) {
+        playBeep(false);
+        resultBox.className = 'p-4 rounded-2xl border-2 border-red-500 bg-red-950/90 text-red-100 text-center space-y-1';
+        badge.textContent = 'ERROR DE RED';
+        detailEl.textContent = err.message;
+      }
+
+      setTimeout(() => { isProcessing = false; }, 2500);
+    }
+  </script>
+</body>
+</html>
