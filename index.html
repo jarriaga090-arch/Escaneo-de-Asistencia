@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Asistencia QR | Programa IA Turismo NL</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center p-4">
+
+  <div class="max-w-md w-full space-y-4 mt-4">
+    <div class="text-center">
+      <span class="text-xs font-bold uppercase tracking-widest text-amber-400">CANACO Monterrey · SECTURNL</span>
+      <h1 class="text-xl font-extrabold mt-1">Control de Asistencia QR</h1>
+    </div>
+
+    <!-- Selector de Sesión -->
+    <div class="bg-slate-800 p-3.5 rounded-xl border border-slate-700">
+      <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Sesión del día:</label>
+      <select id="sesion-select" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2.5 text-sm font-semibold">
+        <option value="Sesión 1 (11 Ene)">Sesión 1 - 11 Enero</option>
+        <option value="Sesión 2 (12 Ene)">Sesión 2 - 12 Enero</option>
+        <option value="Sesión 3 (18 Ene)">Sesión 3 - 18 Enero</option>
+        <option value="Sesión 4 (19 Ene)">Sesión 4 - 19 Enero</option>
+        <option value="Sesión 5 (25 Ene)">Sesión 5 - 25 Enero</option>
+        <option value="Sesión 6 (26 Ene)">Sesión 6 - 26 Enero</option>
+        <option value="Sesión 7 (01 Feb)">Sesión 7 - 01 Febrero</option>
+        <option value="Sesión 8 (02 Feb)">Sesión 8 - 02 Febrero</option>
+      </select>
+    </div>
+
+    <!-- Visor de Cámara -->
+    <div class="bg-slate-800 p-3 rounded-2xl border border-slate-700 overflow-hidden">
+      <div id="reader" class="w-full rounded-xl overflow-hidden"></div>
+    </div>
+
+    <!-- Resultado del Escaneo -->
+    <div id="scan-result" class="hidden p-4 rounded-xl border text-center space-y-1">
+      <div id="result-badge" class="text-xs font-extrabold uppercase tracking-wider"></div>
+      <div id="result-name" class="text-lg font-bold"></div>
+      <div id="result-detail" class="text-xs opacity-90"></div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXqVjRvBkI-zfrb2kyxSp0cEAEHZ0sTXBWk6xhBG1ZlBcnN9n-uwk3OnVXttRCViwS/exec';
+    let isProcessing = false;
+
+    function extractFolio(decodedText) {
+      // El QR tiene formato: FOLIO:NL-IA-2026-0001|NOMBRE:...
+      const match = decodedText.match(/FOLIO:([A-Z0-9-]+)/i);
+      return match ? match[1] : decodedText.trim();
+    }
+
+    async function onScanSuccess(decodedText) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      const folio = extractFolio(decodedText);
+      const sesion = document.getElementById('sesion-select').value;
+      const resultBox = document.getElementById('scan-result');
+      const badge = document.getElementById('result-badge');
+      const nameEl = document.getElementById('result-name');
+      const detailEl = document.getElementById('result-detail');
+
+      resultBox.className = 'p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 text-center space-y-1';
+      resultBox.classList.remove('hidden');
+      badge.textContent = 'VERIFICANDO FOLIO...';
+      nameEl.textContent = folio;
+      detailEl.textContent = 'Consultando base de datos...';
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'checkin', folio: folio, sesion: sesion })
+        });
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          resultBox.className = 'p-4 rounded-xl border border-emerald-500 bg-emerald-950/80 text-emerald-200 text-center space-y-1';
+          badge.textContent = '✓ ASISTENCIA REGISTRADA';
+          nameEl.textContent = data.nombre;
+          detailEl.textContent = `${data.empresa} · ${data.folio} (${data.hora})`;
+        } else {
+          resultBox.className = 'p-4 rounded-xl border border-red-500 bg-red-950/80 text-red-200 text-center space-y-1';
+          badge.textContent = '✕ FOLIO NO VÁLIDO';
+          nameEl.textContent = folio;
+          detailEl.textContent = data.message || 'No encontrado en el registro.';
+        }
+      } catch (err) {
+        resultBox.className = 'p-4 rounded-xl border border-red-500 bg-red-950/80 text-red-200 text-center space-y-1';
+        badge.textContent = 'ERROR DE CONEXIÓN';
+        detailEl.textContent = err.message;
+      }
+
+      // Pausa de 2.5 segundos antes de permitir el siguiente escaneo
+      setTimeout(() => { isProcessing = false; }, 2500);
+    }
+
+    const html5QrcodeScanner = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 240 });
+    html5QrcodeScanner.render(onScanSuccess);
+  </script>
+</body>
+</html>
